@@ -1,0 +1,5 @@
+package com.knightslegacy.knights_legacy
+
+import io.flutter.embedding.android.FlutterActivity
+
+class MainActivity : FlutterActivity()
