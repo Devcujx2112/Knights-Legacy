@@ -55,13 +55,13 @@ class WaveSystem extends Component with HasGameReference<KnightGame> {
     final roster = stage.roster;
     var count = stage.enemiesInWave(wave);
     if (isBossWave(wave)) count ~/= 2;
+    var ranged = 0;
     for (var i = 0; i < count; i++) {
-      // First wave is always the weakest type; later waves mix the roster,
-      // biased toward weaker enemies.
-      final pick = wave == 1
-          ? 0
-          : math.min(_rng.nextInt(roster.length), _rng.nextInt(roster.length + 1));
-      _queue.add(roster[pick.clamp(0, roster.length - 1)]);
+      // First wave is the two weakest types; later waves mix the roster.
+      var c = roster[_rng.nextInt(wave == 1 ? 2 : roster.length)];
+      // Keep shooters to a quarter of the wave so there is room to move.
+      if (c.shot != null && ++ranged > count ~/ 4) c = roster.first;
+      _queue.add(c);
     }
     _queue.shuffle(_rng);
     // removeLast() spawns the boss first.
@@ -81,12 +81,21 @@ class WaveSystem extends Component with HasGameReference<KnightGame> {
   }
 
   /// Boss ability: minions appear next to it.
-  void summon(Vector2 around, int count) {
+  void summon(Vector2 around, int count, [String? id]) {
+    final minion = id == null ? stage.roster.first : EnemyConfigs.byId(id);
     for (var i = 0; i < count; i++) {
       final a = _rng.nextDouble() * math.pi * 2;
       final r = 70 + _rng.nextDouble() * 60;
-      _spawn(stage.roster.first,
+      _spawn(minion,
           Vector2(around.x + math.cos(a) * r, around.y + math.sin(a) * r));
+    }
+  }
+
+  /// Smaller enemies left behind by a splitting one.
+  void split(Enemy from, String id) {
+    for (final side in const [-1.0, 1.0]) {
+      _spawn(EnemyConfigs.byId(id),
+          Vector2(from.x + side * 18, from.y + _rng.nextDouble() * 10));
     }
   }
 

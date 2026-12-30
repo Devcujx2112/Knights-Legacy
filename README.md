@@ -29,8 +29,8 @@ Nhặt vũ khí hiếm, tích đầy thanh nộ và tung những chiêu thức r
 ### 🕹️ Chơi bằng một ngón tay
 Chạm và kéo ở bất kỳ đâu để di chuyển. Hiệp sĩ tự tìm mục tiêu và ra đòn, bạn chỉ lo né và chọn thời điểm tung chiêu.
 
-### 🗡️ 15 vũ khí, 15 chiêu thức không trùng nhau
-Mỗi vũ khí có hình dáng riêng và một kỹ năng riêng. Đánh trúng quái để tích nộ, đầy thanh là bùng nổ:
+### 🗡️ 23 vũ khí, 23 chiêu thức không trùng nhau
+Kiếm, đao, đại kiếm, rìu, búa, giáo, lưỡi hái, cung và nỏ. Mỗi vũ khí có hình dáng riêng và một kỹ năng riêng. Đánh trúng quái để tích nộ, đầy thanh là bùng nổ:
 
 | | Vũ khí | Chiêu thức |
 |---|---|---|
@@ -42,26 +42,35 @@ Mỗi vũ khí có hình dáng riêng và một kỹ năng riêng. Đánh trúng
 | ✨ | Heaven's Blade | Vòng phép mở ra, mưa kiếm ánh sáng rơi xuống |
 | 🔨 | Hammer of Judgment | Cây búa khổng lồ giáng từ trời cao |
 
-Sáu bậc hiếm, từ **Common** đến **Divine**. Bậc càng cao, vũ khí càng lộng lẫy: lửa cháy trên lưỡi kiếm, băng phủ đầu búa, sét chạy quanh lưỡi rìu.
+### ⚖️ Bốn hệ, mỗi hệ một thế mạnh
+
+| Hệ | Điểm riêng | Khắc chế |
+|---|---|---|
+| ⚔️ Sắt | Đánh nhanh, chí mạng cao, nộ đầy nhanh | Trùm cuối |
+| ❄️ Băng | Làm chậm, giữ chân đám đông | Burning Desert, Demon World |
+| 🔥 Lửa | Đốt và lan sang quái bên cạnh | Forgotten Forest, Frozen Kingdom |
+| ✨ Thánh | Hồi máu khi đánh trúng | Dark Castle, Divine Realm |
+
+Đúng khắc chế được thêm **40% sát thương**. Nhặt vũ khí cùng hệ để lên tới **★★★**, hoặc đi tới món khác rồi **đứng yên trên nó** cho vòng tròn chạy đầy để đổi.
 
 ### 🗺️ 6 vùng đất, 30 ải, 6 trùm cuối
 
-| | Vùng đất | Trùm |
-|---|---|---|
-| 🌲 | Forgotten Forest | Orc Warlord |
-| 🏰 | Dark Castle | Dark Lord |
-| 🏜️ | Burning Desert | Sand Tyrant |
-| ❄️ | Frozen Kingdom | Frost Giant |
-| 🌋 | Demon World | Demon Lord |
-| ☀️ | Divine Realm | Fallen Seraph |
+| | Vùng đất | Quái riêng của vùng | Trùm và chiêu |
+|---|---|---|---|
+| 🌲 | Forgotten Forest | Goblin, sói, pháp sư goblin, nấm độc, orc | **Orc Warlord**: húc, dậm đất, gọi quân |
+| 🏰 | Dark Castle | Chiến binh xương, dơi, cung thủ xương, ma, hắc kỵ sĩ | **Dark Lord**: độn bóng, vòng đạn, gọi quân |
+| 🏜️ | Burning Desert | Bọ hung, xác ướp, cung thủ sa mạc, bọ cạp, golem cát | **Scorpion King**: chui cát, gai đất, quạt nọc |
+| ❄️ | Frozen Kingdom | Sói tuyết, slime băng, phù thuỷ băng, chiến binh đông cứng, yeti | **Frost Giant**: gai băng, mưa băng, dậm đất |
+| 🌋 | Demon World | Chó địa ngục, quỷ, tiểu yêu lửa, slime dung nham, golem magma | **Demon Lord**: thiên thạch, vòng lửa, húc |
+| ☀️ | Divine Realm | Đốm sáng, thiên sứ sa ngã, cung thủ seraph, tư tế hư không, hộ vệ đền | **Fallen Seraph**: tia xoay, xoáy đạn, cột sáng |
 
-Mỗi vùng một cảnh sắc, một bầy quái riêng. Trùm dậm đất rung chuyển màn hình, nổi điên khi còn nửa máu và gọi thêm quân tiếp viện.
+Mọi chiêu của trùm đều có vùng cảnh báo để né. Còn nửa máu, trùm **nổi điên**: nhanh hơn và đánh dày hơn.
 
 ### 🛡️ 6 người hùng để mở khoá
 Gom vàng sau mỗi ải để chiêu mộ: **Dark Knight** ra đòn hiểm, **Paladin** trâu bò, **Berserker** đánh nhanh như chớp, **Holy Guardian** bức tường thép, và **Dragon Knight** mạnh toàn diện.
 
 ### 💾 Tiến trình luôn được giữ
-Vàng, người hùng, vũ khí và các ải đã qua được lưu ngay trên máy. Tắt game, mở lại, chơi tiếp.
+Vàng, người hùng và các ải đã qua được lưu ngay trên máy. Tắt game, mở lại, chơi tiếp.
 
 ---
 
@@ -69,7 +78,7 @@ Vàng, người hùng, vũ khí và các ải đã qua được lưu ngay trên 
 
 <img src="docs/screenshots/victory.png" width="220">
 
-**Qua ải, nhận thưởng, giữ vũ khí, tiến sâu hơn.**
+**Qua ải, nhận thưởng, tiến sâu hơn. Mỗi ải là một cuộc săn vũ khí mới.**
 
 </div>
 

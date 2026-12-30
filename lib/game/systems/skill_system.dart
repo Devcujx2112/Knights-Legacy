@@ -19,6 +19,8 @@ import '../components/skills/line_slash.dart';
 import '../components/skills/meteor_fall.dart';
 import '../components/skills/orbit_blades.dart';
 import '../components/skills/phoenix.dart';
+import '../components/skills/player_arrow.dart';
+import '../components/skills/ranged_skills.dart';
 import '../components/skills/shock_ring.dart';
 import '../components/skills/spin_aura.dart';
 import '../components/skills/sword_rain.dart';
@@ -35,7 +37,8 @@ class SkillSystem extends Component with HasGameReference<KnightGame> {
 
   void addRage(int hits) {
     if (hits <= 0 || ready) return;
-    game.rage.value = math.min(1, game.rage.value + hits * ragePerHit);
+    game.rage.value = math.min(1, game.rage.value +
+            hits * ragePerHit * game.player.weapon.element.rageMult);
   }
 
   /// Direction to the nearest enemy, or the knight's facing if none is near.
@@ -52,6 +55,23 @@ class SkillSystem extends Component with HasGameReference<KnightGame> {
       }
     }
     return best == null ? p.facing : math.atan2(best.y - p.y, best.x - p.x);
+  }
+
+  /// Position of the nearest enemy, or a spot ahead of the knight.
+  Vector2 _focus() {
+    final p = game.player;
+    final a = _aim();
+    Enemy? best;
+    var bd = 320.0;
+    for (final e in game.pool.active) {
+      final d = e.position.distanceTo(p.position);
+      if (e.alive && d < bd) {
+        bd = d;
+        best = e;
+      }
+    }
+    return best?.position.clone() ??
+        p.position + Vector2(math.cos(a) * 140, math.sin(a) * 140);
   }
 
   void cast() {
@@ -130,6 +150,42 @@ class SkillSystem extends Component with HasGameReference<KnightGame> {
         game.world.add(SwordRain(at: at));
       case WeaponSkill.heavensJudgment:
         game.world.add(JudgmentHammer(at: at, weapon: w));
+      case WeaponSkill.arrowFan:
+        for (var i = 0; i < 24; i++) {
+          game.world.add(PlayerArrow(
+              at: at + Vector2(0, -28),
+              angle: aim + i * math.pi / 12,
+              damage: p.damage * 2.2,
+              crit: true,
+              pierce: 3,
+              color: c));
+        }
+        game.shake(8);
+      case WeaponSkill.ballista:
+        game.world.add(PlayerArrow(
+            at: at + Vector2(0, -28),
+            angle: aim,
+            damage: p.damage * 6,
+            crit: true,
+            pierce: 999,
+            color: c,
+            heavy: true,
+            scale2: 3.4));
+        game.shake(14);
+      case WeaponSkill.blizzard:
+        game.world.add(Blizzard(at: _focus(), color: c));
+      case WeaponSkill.arrowRain:
+        game.world.add(ArrowRain(at: _focus(), color: c));
+      case WeaponSkill.starBeam:
+        game.world.add(StarBeam(start: aim, color: c));
+      case WeaponSkill.bombardment:
+        game.world.add(Bombardment(color: c));
+      case WeaponSkill.flamePillars:
+        game.world.add(FlamePillars(at: at, angle2: aim, color: c));
+      case WeaponSkill.soulReaper:
+        for (var i = 0; i < 3; i++) {
+          game.world.add(ReaperBlade(angle2: aim + i * math.pi * 2 / 3, weapon: w));
+        }
     }
   }
 
@@ -179,6 +235,20 @@ class SkillSystem extends Component with HasGameReference<KnightGame> {
     return hits;
   }
 
+  /// On-hit effect of the held weapon after [dmg] landed on [e].
+  void onWeaponHit(Enemy e, double dmg) {
+    final p = game.player;
+    final w = p.weapon;
+    if (w.element == WeaponElement.holy) p.heal(1.5);
+    if (!e.alive) return;
+    if (w.element == WeaponElement.fire) {
+      e.ignite(dmg * 0.3, 2.0);
+      game.spreadFire(e, dmg * 0.15, 2.0);
+    } else if (w.element == WeaponElement.ice) {
+      e.chill(1.8);
+    }
+  }
+
   /// Applies skill damage plus the weapon's elemental on-hit effect.
   void strike(Enemy e, double mult, double angle,
       {double stun = 0, bool fx = true}) {
@@ -191,7 +261,10 @@ class SkillSystem extends Component with HasGameReference<KnightGame> {
         big: true));
     if (fx) {
       game.world.add(ElementStrike(
-          at: e.position, element: w.element, color: w.fxColor));
+          at: e.position,
+          element: w.element,
+          color: w.fxColor,
+          lightning: w.lightning));
     }
     e.takeDamage(dmg, crit: true, fromAngle: angle);
     if (!e.alive) return;
@@ -199,11 +272,12 @@ class SkillSystem extends Component with HasGameReference<KnightGame> {
     switch (w.element) {
       case WeaponElement.fire:
         e.ignite(dmg * 0.25, 3.0);
+        game.spreadFire(e, dmg * 0.12, 2.0);
       case WeaponElement.ice:
         e.chill(3.0);
       case WeaponElement.holy:
         p.heal(1.5);
-      case WeaponElement.lightning || WeaponElement.none:
+      case WeaponElement.iron:
         break;
     }
   }

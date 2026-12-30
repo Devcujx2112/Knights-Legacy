@@ -37,10 +37,15 @@ class Player extends PositionComponent with HasGameReference<KnightGame> {
   double deceleration = 1100;
   WeaponDef weapon = Weapons.ironSword;
 
-  double get damage => baseDamage * weapon.damageMult;
-  double get attackCooldown => baseCooldown * weapon.type.cooldownMult;
+  /// Level of the held weapon, 1..[Stars.max].
+  int stars = 1;
+
+  double get damage => baseDamage * weapon.damageMult * Stars.mult(stars);
+  double get attackCooldown =>
+      baseCooldown * weapon.type.cooldownMult * weapon.element.cooldownMult;
   double get attackRange => baseRange * weapon.type.rangeMult;
-  double get critChance => baseCrit + weapon.critBonus;
+  double get critChance =>
+      baseCrit + weapon.critBonus + weapon.element.critBonus;
   double get radius => 16;
   double facing = math.pi / 2;
   double swing = 0; // 1 -> 0 while the sword swings
@@ -83,9 +88,11 @@ class Player extends PositionComponent with HasGameReference<KnightGame> {
     game.hp.value = hp;
   }
 
-  void equip(WeaponDef r) {
+  void equip(WeaponDef r, {int level = 1}) {
     weapon = r;
+    stars = level;
     game.weapon.value = r;
+    game.stars.value = level;
   }
 
   @override
@@ -146,14 +153,19 @@ class Player extends PositionComponent with HasGameReference<KnightGame> {
   @override
   void render(Canvas canvas) {
     final right = math.cos(facing) >= 0;
-    final idle = right ? -1.05 : -math.pi + 1.05;
+    final ranged = weapon.type.ranged;
+    // Bows and crossbows point where the knight looks instead of swinging.
+    final idle = ranged
+        ? (swing > 0 ? _aim : facing)
+        : (right ? -1.05 : -math.pi + 1.05);
     _painter.paint(
       canvas,
       style,
       facing: facing,
       walk: _walk,
       moving: velocity.length2 > 144,
-      weaponAngle: swing > 0 ? _aim + (swing - 0.5) * 2.6 : idle,
+      weaponAngle:
+          swing > 0 && !ranged ? _aim + (swing - 0.5) * 2.6 : idle,
       flash: _hurtFlash > 0,
       weapon: weapon,
       time: _time,

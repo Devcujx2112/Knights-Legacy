@@ -7,7 +7,8 @@ import '../../../data/configs/enemy_config.dart';
 import '../../knight_game.dart';
 import '../../rendering/humanoid_painter.dart';
 import '../effects/damage_text.dart';
-import '../skills/shock_ring.dart';
+import 'enemy_shot.dart';
+import 'boss_brain.dart';
 
 /// Pooled enemy with chase-and-attack AI. Re-initialised via [spawn].
 /// [position] is the point between the feet.
@@ -17,6 +18,8 @@ class Enemy extends PositionComponent with HasGameReference<KnightGame> {
   late EnemyConfig config;
   double hp = 1, maxHp = 1, damage = 1, speed = 1;
   double _attackTimer = 0;
+  static const double castTime = 0.5;
+  double _cast = 0;
   double _hitFlash = 0;
   double _swing = 0;
   double _walk = 0;
@@ -44,10 +47,8 @@ class Enemy extends PositionComponent with HasGameReference<KnightGame> {
 
   double _chillFactor = 0.45;
 
-  // Boss only: telegraphed ground slam and minion summons.
-  static const double slamRadius = 170;
-  static const double slamWindup = 1.0;
-  double _slamCd = 4, _windup = 0, _summonCd = 6;
+  /// Boss skills; null for regular enemies.
+  BossBrain? brain;
   final Paint _tele = Paint();
 
   final HumanoidPainter _painter = HumanoidPainter();
@@ -66,19 +67,21 @@ class Enemy extends PositionComponent with HasGameReference<KnightGame> {
     _attackTimer = c.attackCooldown * 0.5;
     _hitFlash = 0;
     _swing = 0;
+    _cast = 0;
+    _walk = 0;
     _knock.setZero();
     _burn = _chill = _burnTick = 0;
     _burnDps = 0;
     _walk = at.x; // de-sync walk cycles
-    _slamCd = 4;
-    _windup = 0;
-    _summonCd = 6;
+    brain = c.boss ? BossBrain(this) : null;
     alive = true;
   }
 
   void takeDamage(double amount,
       {bool crit = false, double? fromAngle, Color? color}) {
-    if (!alive) return;
+    if (!alive || (brain?.hidden ?? false)) return;
+    // Element counters apply to every kind of damage.
+    amount *= game.damageBonus(boss: config.boss);
     hp -= amount;
     _hitFlash = 0.1;
     if (fromAngle != null) {
@@ -117,29 +120,15 @@ class Enemy extends PositionComponent with HasGameReference<KnightGame> {
       }
     }
     var speed = _chill > 0 ? this.speed * _chillFactor : this.speed;
-    if (config.boss) {
-      final enraged = hp < maxHp * 0.5;
-      if (_windup > 0) {
-        // Standing still while the slam charges; the red circle warns.
-        _windup -= dt;
-        _moving = false;
-        if (_windup <= 0) _slam();
+    final b = brain;
+    if (b != null) {
+      if (b.enraged) speed *= 1.3;
+      if (b.update(dt)) {
+        _facing = math.atan2(dy, dx);
+        _moving = b.move == BossMove.charge;
+        _walk += dt * 6;
         priority = position.y.toInt();
         return;
-      }
-      _slamCd -= dt;
-      if (_slamCd <= 0 && dist < 260) {
-        _windup = slamWindup;
-        _slamCd = enraged ? 3.5 : 5.5;
-        _swing = 1;
-      }
-      if (enraged) {
-        speed *= 1.35;
-        _summonCd -= dt;
-        if (_summonCd <= 0) {
-          _summonCd = 9;
-          game.waves.summon(position, 3);
-        }
       }
     }
     _facing = math.atan2(dy, dx);
@@ -151,8 +140,17 @@ class Enemy extends PositionComponent with HasGameReference<KnightGame> {
     }
 
     final reach = radius + player.radius + config.attackRange;
-    _moving = dist > reach;
-    if (_moving) {
+    final shot = config.shot;
+    // Shooters back off when the knight gets close.
+    final retreat = shot != null && dist < reach * 0.55;
+    _moving = dist > reach || retreat;
+    if (retreat) {
+      if (dist > 0.001) {
+        x -= dx / dist * speed * 0.6 * dt;
+        y -= dy / dist * speed * 0.6 * dt;
+      }
+      _walk += dt * (4 + speed / 30);
+    } else if (_moving) {
       if (dist > 0.001) {
         x += dx / dist * speed * dt;
         y += dy / dist * speed * dt;
@@ -160,6 +158,25 @@ class Enemy extends PositionComponent with HasGameReference<KnightGame> {
       _walk += dt * (5 + speed / 22);
     } else {
       _walk += dt * 3;
+    }
+    final inRange = dist <= reach + 6;
+    if (shot != null) {
+      // Wind up visibly, then release: time to step aside.
+      if (_cast > 0) {
+        _cast -= dt;
+        if (_cast <= 0 && !player.isDead) {
+          _swing = 1;
+          game.world.add(EnemyShot(
+              at: position + Vector2(0, -26),
+              target: player.position + Vector2(0, -24),
+              kind: shot,
+              damage: damage));
+        }
+      } else if (inRange && _attackTimer <= 0) {
+        _attackTimer = config.attackCooldown;
+        _cast = castTime;
+      }
+    } else if (!_moving) {
       if (_attackTimer <= 0 && !player.isDead) {
         _attackTimer = config.attackCooldown;
         _swing = 1;
@@ -170,38 +187,10 @@ class Enemy extends PositionComponent with HasGameReference<KnightGame> {
     priority = position.y.toInt();
   }
 
-  void _slam() {
-    final p = game.player;
-    game.world.add(ShockRing(
-        at: position,
-        maxRadius: slamRadius,
-        mult: 0,
-        color: config.style.trim,
-        cracks: true,
-        visualOnly: true));
-    game.shake(18);
-    if (!p.isDead &&
-        p.position.distanceTo(position) <= slamRadius + p.radius) {
-      p.takeDamage(damage * 1.8);
-    }
-  }
-
   @override
   void render(Canvas canvas) {
-    if (_windup > 0) {
-      final f = 1 - _windup / slamWindup;
-      _tele
-        ..style = PaintingStyle.fill
-        ..color = const Color(0x33FF2A2A);
-      canvas.drawCircle(Offset.zero, slamRadius, _tele);
-      _tele.color = const Color(0x55FF3B30);
-      canvas.drawCircle(Offset.zero, slamRadius * f, _tele);
-      _tele
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
-        ..color = const Color(0xDDFF5A4A);
-      canvas.drawCircle(Offset.zero, slamRadius, _tele);
-    }
+    brain?.render(canvas, _tele);
+    if (brain?.hidden ?? false) return;
     if (_chill > 0 || _burn > 0) {
       _status.color =
           _chill > 0 ? const Color(0xCC7FE3FF) : const Color(0xCCFF7A2E);
@@ -212,15 +201,25 @@ class Enemy extends PositionComponent with HasGameReference<KnightGame> {
               height: 14 * config.style.scale),
           _status);
     }
+    if (_cast > 0 && config.shot != null) {
+      final f = 1 - _cast / castTime;
+      _tele
+        ..style = PaintingStyle.fill
+        ..color = EnemyShot.colorOf(config.shot!).withValues(alpha: 0.45);
+      canvas.drawCircle(
+          Offset(0, -config.style.height - 6), 2 + f * 6, _tele);
+    }
     final right = math.cos(_facing) >= 0;
-    final idle = right ? -0.9 : -math.pi + 0.9;
+    final aiming = config.style.held == HeldKind.bow;
+    final idle = aiming ? _facing : (right ? -0.9 : -math.pi + 0.9);
     _painter.paint(
       canvas,
       config.style,
       facing: _facing,
       walk: _walk,
       moving: _moving,
-      weaponAngle: _swing > 0 ? _facing + (_swing - 0.5) * 2.2 : idle,
+      weaponAngle:
+          _swing > 0 && !aiming ? _facing + (_swing - 0.5) * 2.2 : idle,
       flash: _hitFlash > 0,
     );
     if (hp < maxHp) {

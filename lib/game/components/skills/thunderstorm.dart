@@ -39,7 +39,8 @@ class Thunderstorm extends PositionComponent with HasGameReference<KnightGame> {
       game.world.add(ElementStrike(
           at: Vector2(view.left + _rng.nextDouble() * view.width,
               view.top + view.height * (0.3 + 0.6 * _rng.nextDouble())),
-          element: WeaponElement.lightning,
+          element: WeaponElement.iron,
+          lightning: true,
           color: const Color(0xFFFFF27A)));
     }
     game.flash(const Color(0xFFDDE8FF), 0.1);

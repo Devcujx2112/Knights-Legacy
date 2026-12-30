@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flame/components.dart';
+import 'package:flutter/painting.dart' show FontWeight, Shadow, TextStyle;
 
 import '../../../data/configs/weapon_config.dart';
 import '../../knight_game.dart';
@@ -23,6 +24,37 @@ class LootDrop extends PositionComponent with HasGameReference<KnightGame> {
   WeaponDef weapon = Weapons.ironSword;
   bool active = false;
 
+  /// Level the weapon had when dropped (kept when swapping back).
+  int stars = 1;
+
+  /// This drop already gave its star, so it can only be swapped to.
+  bool starUsed = false;
+
+  /// The knight has been away from it, so standing on it may swap.
+  bool armed = false;
+
+  /// Swap ring progress, 0 to 1.
+  double hold = 0;
+
+  static const double weaponLifetime = 30;
+  double _age = 0;
+
+  /// Walking onto it upgrades (or salvages) without asking.
+  bool get _autoPickup {
+    if (kind != LootKind.weapon) return true;
+    final p = game.player;
+    if (starUsed || weapon.element != p.weapon.element) return false;
+    return p.stars < Stars.max || weapon.id == p.weapon.id;
+  }
+
+  /// Can be taken by standing still on it.
+  bool get swappable =>
+      active &&
+      kind == LootKind.weapon &&
+      weapon.id != game.player.weapon.id &&
+      !_autoPickup &&
+      _h <= 0;
+
   final Vector2 _vel = Vector2.zero();
   double _h = 0, _vh = 0, _t = 0, _pull = 0;
 
@@ -33,7 +65,15 @@ class LootDrop extends PositionComponent with HasGameReference<KnightGame> {
   final WeaponPainter _weaponPainter = WeaponPainter();
 
   void spawn(LootKind k, Vector2 at, math.Random rng,
-      {int amount = 1, WeaponDef weapon = Weapons.ironSword}) {
+      {int amount = 1,
+      WeaponDef weapon = Weapons.ironSword,
+      int stars = 1,
+      bool starUsed = false}) {
+    this.stars = stars;
+    this.starUsed = starUsed;
+    _age = 0;
+    armed = false;
+    hold = 0;
     kind = k;
     this.amount = amount;
     this.weapon = weapon;
@@ -52,6 +92,13 @@ class LootDrop extends PositionComponent with HasGameReference<KnightGame> {
   void update(double dt) {
     if (!active) return;
     _t += dt;
+    if (kind == LootKind.weapon) {
+      _age += dt;
+      if (_age > weaponLifetime) {
+        game.loot.discard(this);
+        return;
+      }
+    }
     // Pop-out arc with a couple of bounces.
     if (_h > 0 || _vh > 0) {
       _vh -= 900 * dt;
@@ -72,7 +119,8 @@ class LootDrop extends PositionComponent with HasGameReference<KnightGame> {
       position.y = position.y.clamp(b.top, b.bottom);
     }
     final p = game.player;
-    if (_t > 0.45 && !p.isDead) {
+    if (_t > 0.45 && !p.isDead && !_autoPickup) _pull = 0;
+    if (_t > 0.45 && !p.isDead && _autoPickup) {
       final dx = p.x - x, dy = p.y - 18 - y;
       final d = math.sqrt(dx * dx + dy * dy);
       if (d < pickupRadius) {
@@ -90,8 +138,15 @@ class LootDrop extends PositionComponent with HasGameReference<KnightGame> {
 
   @override
   void render(Canvas canvas) {
+    // Blink before an unclaimed weapon disappears.
+    if (kind == LootKind.weapon &&
+        _age > weaponLifetime - 5 &&
+        (_age * 6).floor().isOdd) {
+      return;
+    }
     _p.color = const Color(0x55000000);
     canvas.drawOval(Rect.fromCenter(center: Offset.zero, width: 14, height: 5), _p);
+    if (kind == LootKind.weapon && swappable) _swapHint(canvas);
     final float = _h > 0 ? _h : 3 + math.sin(_t * 4) * 2;
     canvas.translate(0, -float - 6);
     switch (kind) {
@@ -101,6 +156,46 @@ class LootDrop extends PositionComponent with HasGameReference<KnightGame> {
         _sword(canvas);
       case LootKind.potion:
         _potion(canvas);
+    }
+  }
+
+  /// Name and counter mark when the knight is near, ring while swapping.
+  void _swapHint(Canvas c) {
+    final counter = game.isCounter(weapon.element);
+    final near = position.distanceToSquared(game.player.position) < 130 * 130;
+    if (near) {
+      TextPaint(
+        style: TextStyle(
+          color: weapon.fxColor,
+          fontSize: 12,
+          fontWeight: FontWeight.w900,
+          shadows: const [
+            Shadow(blurRadius: 3, color: Color(0xFF17111F)),
+            Shadow(blurRadius: 6, color: Color(0xFF17111F)),
+          ],
+        ),
+      ).render(c, weapon.name, Vector2(0, -88), anchor: Anchor.center);
+    }
+    if (counter) {
+      // Green chevron: this element is strong in this land.
+      final y = -104 + math.sin(_t * 5) * 2;
+      final arrow = Path()
+        ..moveTo(-8, y)
+        ..lineTo(0, y - 9)
+        ..lineTo(8, y);
+      _l
+        ..strokeWidth = 4
+        ..color = const Color(0xFF4DF08A);
+      c.drawPath(arrow, _l);
+    }
+    if (hold > 0) {
+      const ring = Rect.fromLTRB(-36, -24, 36, 16);
+      _l
+        ..strokeWidth = 6
+        ..color = const Color(0x88000000);
+      c.drawOval(ring, _l);
+      _l.color = const Color(0xFFFFFFFF);
+      c.drawArc(ring, -math.pi / 2, math.pi * 2 * hold, false, _l);
     }
   }
 
@@ -149,6 +244,11 @@ class LootDrop extends PositionComponent with HasGameReference<KnightGame> {
     c.translate(-weapon.type.length / 2, 0);
     _weaponPainter.paint(c, weapon, _t);
     c.restore();
+    // One dot per star, in the element colour.
+    for (var i = 0; i < stars; i++) {
+      _p.color = col;
+      c.drawCircle(Offset((i - (stars - 1) / 2) * 8, 20), 2.8, _p);
+    }
   }
 
   void _potion(Canvas c) {

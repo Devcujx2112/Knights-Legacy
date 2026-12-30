@@ -26,18 +26,40 @@ class KnightGame extends FlameGame<ArenaWorld> {
   KnightGame({
     required this.stage,
     this.character = Heroes.knight,
-    this.startWeapon = Weapons.ironSword,
   }) : super(world: ArenaWorld(stage.chapter.theme));
 
   final StageDef stage;
   final CharacterDef character;
 
-  /// Weapon carried over from earlier stages.
-  final WeaponDef startWeapon;
-
   /// Called when every wave of the stage is dead.
   void Function()? onCleared;
   bool cleared = false;
+
+  /// Level of the held weapon.
+  final ValueNotifier<int> stars = ValueNotifier(1);
+
+  /// Weapon on the ground the player can swap to right now.
+
+  /// True when [element] counters this stage's realm.
+  bool isCounter(WeaponElement element) => stage.chapter.weakTo == element;
+
+  /// Damage multiplier of the held weapon against an enemy.
+  double damageBonus({required bool boss}) {
+    final element = player.weapon.element;
+    if (isCounter(element)) return counterMult;
+    if (boss && element == WeaponElement.iron) return counterMult;
+    return 1;
+  }
+
+  /// Fire jumps to enemies standing next to a burning one.
+  void spreadFire(Enemy from, double dps, double time) {
+    for (final e in pool.active) {
+      if (identical(e, from) || !e.alive) continue;
+      if (e.position.distanceToSquared(from.position) < 70 * 70) {
+        e.ignite(dps, time);
+      }
+    }
+  }
 
   /// Boss health 0..1, or -1 while no boss is alive.
   final ValueNotifier<double> bossHp = ValueNotifier(-1);
@@ -97,13 +119,13 @@ class KnightGame extends FlameGame<ArenaWorld> {
       skills = SkillSystem(),
     ]);
 
+    camera.viewfinder.zoom = 1.15;
     camera.follow(player, maxSpeed: 1200, snap: false);
     camera.setBounds(
       Rectangle.fromLTRB(0, 0, ArenaWorld.size, ArenaWorld.size),
       considerViewport: true,
     );
     hp.value = player.maxHp;
-    player.equip(startWeapon);
     overlays.add(overlayHud);
   }
 
@@ -152,8 +174,10 @@ class KnightGame extends FlameGame<ArenaWorld> {
     loot.dropFrom(e);
     world.add(DeathPuff(
         at: e.position, color: e.config.style.skin, scale2: e.config.style.scale));
+    final split = e.config.splitInto;
     pool.release(e);
     e.removeFromParent();
+    if (split != null) waves.split(e, split);
     if (e.config.boss) {
       bossHp.value = -1;
       shake(26);

@@ -91,9 +91,10 @@ class _Row extends StatelessWidget {
           Icon(icon, size: 18, color: color.withValues(alpha: 0.9)),
           const SizedBox(width: 10),
           Text(label, style: const TextStyle(color: Colors.white70)),
-          const Spacer(),
-          Flexible(
+          const SizedBox(width: 12),
+          Expanded(
             child: Text(value,
+                textAlign: TextAlign.right,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                     color: color, fontWeight: FontWeight.w900, fontSize: 16)),

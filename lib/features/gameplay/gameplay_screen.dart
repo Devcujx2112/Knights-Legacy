@@ -24,15 +24,11 @@ class _GameplayScreenState extends State<GameplayScreen> {
 
   KnightGame _newGame() {
     final save = SaveService.instance;
-    final g = KnightGame(
-        stage: _stage, character: save.selected, startWeapon: save.weapon);
+    // Every stage starts with the default weapon; drops last for that stage.
+    final g = KnightGame(stage: _stage, character: save.selected);
     g.onCleared = () => save.clearStage(g.stage);
     // Runs once per stage, on victory, death or quit.
-    g.onBank = (gold) {
-      save.addGold(gold);
-      // The weapon is kept only if the hero survived the stage.
-      if (g.cleared) save.keepWeapon(g.weapon.value);
-    };
+    g.onBank = save.addGold;
     return g;
   }
 

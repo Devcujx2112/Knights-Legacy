@@ -86,7 +86,7 @@ class _WeaponCard extends StatelessWidget {
                     color: c, fontWeight: FontWeight.w900, fontSize: 15)),
             Text(
                 '${w.rarity.label} · ${w.type.label}'
-                '${w.element == WeaponElement.none ? '' : ' · ${w.element.label}'}',
+                ' · ${w.element.label}',
                 style: const TextStyle(fontSize: 12, color: Colors.white70)),
             const SizedBox(height: 4),
             Text(
@@ -97,9 +97,10 @@ class _WeaponCard extends StatelessWidget {
             Text('Skill: ${w.skill.label}',
                 style: const TextStyle(
                     fontSize: 11, fontWeight: FontWeight.w800)),
-            if (w.element != WeaponElement.none)
-              Text(w.element.effect,
-                  style: TextStyle(fontSize: 11, color: w.element.color)),
+            Text(w.lightning ? 'Chains to nearby enemies' : w.element.effect,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 11, color: w.fxColor)),
           ],
         ),
       ),

@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'enemy_config.dart';
+import 'weapon_config.dart';
 
 enum PropKind { tree, pine, cactus, pillar, deadTree, crystal }
 
@@ -41,6 +42,7 @@ class ChapterDef {
     required this.theme,
     required this.enemies,
     required this.boss,
+    required this.weakTo,
   });
 
   final int index;
@@ -51,6 +53,9 @@ class ChapterDef {
   /// Weakest first; later stages of the chapter unlock the tougher ones.
   final List<EnemyConfig> enemies;
   final EnemyConfig boss;
+
+  /// Element that deals bonus damage in this realm.
+  final WeaponElement weakTo;
 }
 
 /// One playable stage ("ải"). Difficulty comes from its global position.
@@ -68,17 +73,17 @@ class StageDef {
   String get label => '${chapter.index + 1}-${index + 1}';
   int get waves => const [3, 3, 4, 4, 5][index];
 
-  double get hpScale => 1.3 * (1 + global * 0.2);
-  double get damageScale => 1 + global * 0.06;
+  double get hpScale => 0.95 * (1 + global * 0.1);
+  double get damageScale => 0.85 + global * 0.05;
   double get speedScale => 1 + (global * 0.008).clamp(0, 0.2);
-  int enemiesInWave(int wave) => (7 + wave * 2 + global ~/ 3).clamp(6, 26);
+  int enemiesInWave(int wave) => (9 + wave * 3 + global ~/ 3).clamp(8, 32);
 
   /// Gold granted for clearing the stage.
   int get reward => (40 + global * 15) * (isBoss ? 3 : 1);
 
   /// Enemy types available on this stage.
   List<EnemyConfig> get roster {
-    final n = (1 + (index + 1) ~/ 2).clamp(1, chapter.enemies.length);
+    final n = (3 + index).clamp(1, chapter.enemies.length);
     return chapter.enemies.sublist(0, n);
   }
 
@@ -93,11 +98,14 @@ class Stages {
       name: 'Forgotten Forest',
       tagline: 'Where the legend begins',
       enemies: const [
-        EnemyConfigs.skeleton,
         EnemyConfigs.goblin,
-        EnemyConfigs.orc
+        EnemyConfigs.wolf,
+        EnemyConfigs.shaman,
+        EnemyConfigs.mushroom,
+        EnemyConfigs.orc,
       ],
       boss: EnemyConfigs.orcWarlord,
+      weakTo: WeaponElement.fire,
       theme: const MapTheme(
         shades: [
           Color(0xFF36583A),
@@ -122,10 +130,13 @@ class Stages {
       tagline: 'Cold halls of the fallen order',
       enemies: const [
         EnemyConfigs.skeleton,
-        EnemyConfigs.orc,
-        EnemyConfigs.darkKnight
+        EnemyConfigs.bat,
+        EnemyConfigs.archer,
+        EnemyConfigs.ghost,
+        EnemyConfigs.darkKnight,
       ],
       boss: EnemyConfigs.darkLord,
+      weakTo: WeaponElement.holy,
       theme: const MapTheme(
         shades: [
           Color(0xFF3A3846),
@@ -148,11 +159,14 @@ class Stages {
       name: 'Burning Desert',
       tagline: 'Sands that swallow armies',
       enemies: const [
-        EnemyConfigs.goblin,
-        EnemyConfigs.orc,
-        EnemyConfigs.demon
+        EnemyConfigs.scarab,
+        EnemyConfigs.mummy,
+        EnemyConfigs.duneArcher,
+        EnemyConfigs.scorpion,
+        EnemyConfigs.sandGolem,
       ],
-      boss: EnemyConfigs.sandTyrant,
+      boss: EnemyConfigs.scorpionKing,
+      weakTo: WeaponElement.ice,
       theme: const MapTheme(
         shades: [
           Color(0xFFC79A5B),
@@ -175,11 +189,14 @@ class Stages {
       name: 'Frozen Kingdom',
       tagline: 'A throne buried in ice',
       enemies: const [
-        EnemyConfigs.skeleton,
-        EnemyConfigs.shadow,
-        EnemyConfigs.darkKnight
+        EnemyConfigs.frostWolf,
+        EnemyConfigs.iceSlime,
+        EnemyConfigs.iceWitch,
+        EnemyConfigs.frozenWarrior,
+        EnemyConfigs.yeti,
       ],
       boss: EnemyConfigs.frostGiant,
+      weakTo: WeaponElement.fire,
       theme: const MapTheme(
         shades: [
           Color(0xFFCFE3EE),
@@ -202,11 +219,14 @@ class Stages {
       name: 'Demon World',
       tagline: 'Fire below, no sky above',
       enemies: const [
+        EnemyConfigs.hellHound,
         EnemyConfigs.demon,
-        EnemyConfigs.shadow,
-        EnemyConfigs.darkKnight
+        EnemyConfigs.imp,
+        EnemyConfigs.lavaSlime,
+        EnemyConfigs.magmaGolem,
       ],
       boss: EnemyConfigs.demonLord,
+      weakTo: WeaponElement.ice,
       theme: const MapTheme(
         shades: [
           Color(0xFF3A1A1A),
@@ -229,11 +249,14 @@ class Stages {
       name: 'Divine Realm',
       tagline: 'The last gate of heaven',
       enemies: const [
-        EnemyConfigs.shadow,
-        EnemyConfigs.darkKnight,
-        EnemyConfigs.demon
+        EnemyConfigs.wisp,
+        EnemyConfigs.fallenAngel,
+        EnemyConfigs.seraphArcher,
+        EnemyConfigs.voidPriest,
+        EnemyConfigs.templeGuardian,
       ],
       boss: EnemyConfigs.fallenSeraph,
+      weakTo: WeaponElement.holy,
       theme: const MapTheme(
         shades: [
           Color(0xFFE9E2C8),

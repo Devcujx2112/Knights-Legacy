@@ -9,13 +9,18 @@ import '../../../data/configs/weapon_config.dart';
 /// own look: fire explosion, ice spikes, sky lightning, holy pillar, or a
 /// steel cross-slash for non-elemental weapons.
 class ElementStrike extends PositionComponent {
-  ElementStrike({required Vector2 at, required this.element, required this.color})
+  ElementStrike(
+      {required Vector2 at,
+      required this.element,
+      required this.color,
+      this.lightning = false})
       : _seed = at.x * 0.731 + at.y * 0.377,
         super(position: at.clone(), priority: 100000);
 
   static const double life = 0.5;
   final WeaponElement element;
   final Color color;
+  final bool lightning;
   final double _seed;
   double _t = 0;
   final Path _path = Path();
@@ -40,16 +45,18 @@ class ElementStrike extends PositionComponent {
   void render(Canvas canvas) {
     final p = (_t / life).clamp(0.0, 1.0);
     final a = 1 - p;
+    if (lightning) {
+      _lightning(canvas, p, a);
+      return;
+    }
     switch (element) {
       case WeaponElement.fire:
         _fire(canvas, p, a);
       case WeaponElement.ice:
         _ice(canvas, p, a);
-      case WeaponElement.lightning:
-        _lightning(canvas, p, a);
       case WeaponElement.holy:
         _holy(canvas, p, a);
-      case WeaponElement.none:
+      case WeaponElement.iron:
         _steel(canvas, p, a);
     }
   }

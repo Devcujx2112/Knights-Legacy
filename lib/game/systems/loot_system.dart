@@ -36,11 +36,91 @@ class LootSystem extends Component with HasGameReference<KnightGame> {
     }
   }
 
+  /// How close the knight must stand, and for how long, to swap.
+  static const double swapRange = 42;
+  static const double swapTime = 0.8;
+  final List<LootDrop> _weapons = [];
+  LootDrop? _holding;
+  double _held = 0;
+
   void _spawn(LootKind k, Vector2 at,
-      {int amount = 1, WeaponDef weapon = Weapons.ironSword}) {
+      {int amount = 1,
+      WeaponDef weapon = Weapons.ironSword,
+      int stars = 1,
+      bool starUsed = false}) {
     final d = _free.isNotEmpty ? _free.removeLast() : LootDrop();
-    d.spawn(k, at, _rng, amount: amount, weapon: weapon);
+    d.spawn(k, at, _rng,
+        amount: amount, weapon: weapon, stars: stars, starUsed: starUsed);
+    if (k == LootKind.weapon) _weapons.add(d);
     game.world.add(d);
+  }
+
+  /// Standing still on a weapon fills its ring, then swaps to it.
+  ///
+  /// Only a weapon the knight has walked up to counts: one that lands at
+  /// their feet mid-fight (or the one just put down) is ignored until they
+  /// step off it, so nothing is swapped by accident.
+  @override
+  void update(double dt) {
+    final p = game.player;
+    LootDrop? best;
+    var bestD = swapRange * swapRange;
+    for (final d in _weapons) {
+      if (!d.swappable) continue;
+      final dist = d.position.distanceToSquared(p.position);
+      if (dist >= swapRange * swapRange) {
+        d.armed = true;
+      } else if (d.armed && dist < bestD) {
+        bestD = dist;
+        best = d;
+      }
+    }
+    final still = !p.isDead && p.velocity.length2 < 144;
+    if (best != _holding || !still) {
+      _holding?.hold = 0;
+      _holding = best;
+      _held = 0;
+    }
+    if (best == null || !still) return;
+    _held += dt;
+    best.hold = math.min(_held / swapTime, 1);
+    if (_held >= swapTime) _swap(best);
+  }
+
+  /// Takes [d]; the current weapon is left on the ground.
+  void _swap(LootDrop d) {
+    final p = game.player;
+    final oldWeapon = p.weapon;
+    final oldStars = p.stars;
+    final next = d.weapon;
+    // Same element keeps your stars; another element brings its own.
+    final level = next.element == oldWeapon.element ? oldStars : d.stars;
+    _holding = null;
+    p.equip(next, level: level);
+    game.shake(5);
+    _announce(next.name, next.rarity.color);
+    _spawn(LootKind.weapon, p.position,
+        weapon: oldWeapon, stars: oldStars, starUsed: true);
+    // Discard after spawning so the pool cannot hand back the same object.
+    discard(d);
+  }
+
+  void discard(LootDrop d) {
+    if (_holding == d) _holding = null;
+    d.active = false;
+    d.removeFromParent();
+    _weapons.remove(d);
+    _free.add(d);
+  }
+
+  void _announce(String text, Color color) {
+    game.world.add(DamageText.label(
+        at: game.player.position + Vector2(0, -74),
+        text: text,
+        color: color,
+        fontSize: 20,
+        life: 1.4,
+        rise: 30));
   }
 
   void collect(LootDrop d) {
@@ -54,26 +134,24 @@ class LootSystem extends Component with HasGameReference<KnightGame> {
         game.world.add(DamageText.label(
             at: at, text: '+25 HP', color: const Color(0xFF6BE58A)));
       case LootKind.weapon:
-        if (d.weapon.rarity.index > p.weapon.rarity.index) {
-          p.equip(d.weapon);
+        if (p.stars < Stars.max) {
+          p.equip(p.weapon, level: p.stars + 1);
           game.shake(5);
-          game.world.add(DamageText.label(
-              at: at,
-              text: d.weapon.name,
-              color: d.weapon.rarity.color,
-              fontSize: 20,
-              life: 1.4,
-              rise: 30));
+          _announce('${p.weapon.element.label} ${Stars.text(p.stars)}',
+              p.weapon.element.color);
+          // A different weapon of this element stays, ready to swap to.
+          if (d.weapon.id != p.weapon.id) {
+            d.starUsed = true;
+            return;
+          }
         } else {
-          // Duplicate / weaker sword is salvaged for gold.
+          // Already at max level: salvage the copy.
           final g = 5 * (d.weapon.rarity.index + 1);
           game.gold.value += g;
           game.world.add(
               DamageText.label(at: at, text: '+$g gold', color: _gold));
         }
     }
-    d.active = false;
-    d.removeFromParent();
-    _free.add(d);
+    discard(d);
   }
 }

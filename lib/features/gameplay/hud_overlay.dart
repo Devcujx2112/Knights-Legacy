@@ -1,13 +1,19 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
+import '../../data/configs/character_config.dart';
 import '../../data/configs/weapon_config.dart';
 import '../../game/knight_game.dart';
+import '../../game/rendering/humanoid_painter.dart';
 import '../../game/rendering/weapon_painter.dart';
 import '../../shared/theme/app_theme.dart';
 
 const _rageColor = Color(0xFFB667FF);
-const _rageFull = Color(0xFFFFB02E);
+const _ink = Color(0xFF17111F);
 
+/// In-game HUD. Status lives at the top; every button sits in the bottom
+/// right corner so one thumb reaches it and the arena stays clear.
 class HudOverlay extends StatelessWidget {
   const HudOverlay({super.key, required this.game});
   final KnightGame game;
@@ -16,7 +22,7 @@ class HudOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
         child: Stack(
           children: [
             Column(
@@ -24,73 +30,25 @@ class HudOverlay extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Column(
-                        children: [
-                          ValueListenableBuilder<double>(
-                            valueListenable: game.hp,
-                            builder: (_, hp, _) => _Bar(
-                              value: hp / game.player.maxHp,
-                              height: 24,
-                              icon: Icons.favorite,
-                              colors: const [
-                                Color(0xFFFF6B6B),
-                                Color(0xFFD42B3A),
-                                Color(0xFF8E1220)
-                              ],
-                              label:
-                                  '${hp.ceil()} / ${game.player.maxHp.ceil()}',
-                            ),
-                          ),
-                          const SizedBox(height: 5),
-                          ValueListenableBuilder<double>(
-                            valueListenable: game.rage,
-                            builder: (_, rage, _) => _Bar(
-                              value: rage,
-                              height: 14,
-                              icon: Icons.local_fire_department,
-                              colors: rage >= 1
-                                  ? const [
-                                      Color(0xFFFFE08A),
-                                      _rageFull,
-                                      Color(0xFFC96A00)
-                                    ]
-                                  : const [
-                                      Color(0xFFD9A8FF),
-                                      _rageColor,
-                                      Color(0xFF6A2DB8)
-                                    ],
-                            ),
-                          ),
-                        ],
-                      ),
+                    _Vitals(game: game),
+                    const Spacer(),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        _PauseButton(onTap: game.pauseGame),
+                        const SizedBox(height: 6),
+                        _Counter(
+                            icon: Icons.monetization_on,
+                            color: AppTheme.gold,
+                            value: game.gold),
+                      ],
                     ),
-                    const SizedBox(width: 10),
-                    _RoundButton(icon: Icons.pause_rounded, onTap: game.pauseGame),
                   ],
                 ),
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    _Stat(
-                        icon: Icons.flag_rounded,
-                        notifier: game.wave,
-                        prefix: '${game.stage.label} · WAVE '),
-                    _Stat(
-                        icon: Icons.whatshot,
-                        notifier: game.kills,
-                        color: const Color(0xFFFF8A65)),
-                    _Stat(
-                        icon: Icons.monetization_on,
-                        notifier: game.gold,
-                        color: AppTheme.gold),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Align(
-                    alignment: Alignment.centerLeft,
-                    child: _WeaponChip(game: game)),
+                const SizedBox(height: 2),
+                _StageStrip(game: game),
+                const SizedBox(height: 6),
+                _BossBar(game: game),
               ],
             ),
             Align(
@@ -102,9 +60,18 @@ class HudOverlay extends StatelessWidget {
                       : 'WAVE $w / ${game.stage.waves}'),
             ),
             Positioned(
-                left: 14, right: 130, bottom: 44, child: _BossBar(game: game)),
-            Positioned(
-                right: 8, bottom: 28, child: _SkillButton(game: game)),
+              right: 0,
+              bottom: 14,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _Arsenal(game: game),
+                  const SizedBox(height: 14),
+                  _SkillButton(game: game),
+                ],
+              ),
+            ),
           ],
         ),
       ),
@@ -112,92 +79,201 @@ class HudOverlay extends StatelessWidget {
   }
 }
 
-/// Framed gradient bar with an icon badge.
-class _Bar extends StatelessWidget {
-  const _Bar({
-    required this.value,
-    required this.height,
-    required this.icon,
-    required this.colors,
-    this.label,
-  });
-  final double value;
-  final double height;
-  final IconData icon;
-  final List<Color> colors;
-  final String? label;
+/// Hero portrait with health and rage.
+class _Vitals extends StatelessWidget {
+  const _Vitals({required this.game});
+  final KnightGame game;
 
   @override
   Widget build(BuildContext context) {
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, color: colors[0], size: height * 0.95, shadows: const [
-          Shadow(blurRadius: 4, color: Colors.black),
-        ]),
-        const SizedBox(width: 6),
-        Expanded(
-          child: Container(
-            height: height,
-            decoration: BoxDecoration(
-              color: const Color(0xCC0E0A16),
-              borderRadius: BorderRadius.circular(height / 2),
-              border: Border.all(
-                  color: AppTheme.gold.withValues(alpha: 0.75), width: 1.5),
-              boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 4)],
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                TweenAnimationBuilder<double>(
-                  tween: Tween(end: value.clamp(0.0, 1.0)),
-                  duration: const Duration(milliseconds: 200),
-                  builder: (_, v, _) => FractionallySizedBox(
-                    alignment: Alignment.centerLeft,
-                    widthFactor: v,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: colors,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                // Glass highlight.
-                Align(
-                  alignment: Alignment.topCenter,
-                  child: Container(
-                    height: height * 0.3,
-                    margin: const EdgeInsets.symmetric(horizontal: 6),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.18),
-                      borderRadius: BorderRadius.circular(height),
-                    ),
-                  ),
-                ),
-                if (label != null)
-                  Center(
-                    child: Text(label!,
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w900,
-                            fontSize: 12,
-                            shadows: [Shadow(blurRadius: 3)])),
-                  ),
-              ],
-            ),
+        Container(
+          width: 54,
+          height: 54,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: RadialGradient(colors: [
+              game.character.accent.withValues(alpha: 0.7),
+              const Color(0xFF17112A),
+            ]),
+            border: Border.all(color: AppTheme.gold, width: 2.5),
+            boxShadow: const [BoxShadow(color: Colors.black87, blurRadius: 6)],
           ),
+          clipBehavior: Clip.antiAlias,
+          child: CustomPaint(painter: _Portrait(game.character)),
+        ),
+        const SizedBox(width: 6),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 6),
+            ValueListenableBuilder<double>(
+              valueListenable: game.hp,
+              builder: (_, hp, _) => SizedBox(
+                width: 170,
+                height: 19,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    _GaugeBar(
+                      value: hp / game.player.maxHp,
+                      colors: hp / game.player.maxHp < 0.3
+                          ? const [Color(0xFFFFB03A), Color(0xFFD9481C)]
+                          : const [Color(0xFFFF6B74), Color(0xFFC0152F)],
+                      segments: 5,
+                    ),
+                    Center(
+                      child: Text('${hp.ceil()}',
+                          style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w900,
+                              shadows: [
+                                Shadow(color: _ink, blurRadius: 2),
+                                Shadow(color: _ink, blurRadius: 4),
+                              ])),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            ValueListenableBuilder<double>(
+              valueListenable: game.rage,
+              builder: (_, rage, _) => SizedBox(
+                width: 134,
+                height: 9,
+                child: _GaugeBar(
+                  value: rage,
+                  colors: rage >= 1
+                      ? const [Color(0xFFFFF0A8), Color(0xFFFF9D1E)]
+                      : const [Color(0xFFD9A8FF), Color(0xFF7A35D0)],
+                  segments: 1,
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );
   }
 }
 
-class _RoundButton extends StatelessWidget {
-  const _RoundButton({required this.icon, required this.onTap});
-  final IconData icon;
+class _Portrait extends CustomPainter {
+  _Portrait(this.character);
+  final CharacterDef character;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Head and shoulders of the hero.
+    canvas.translate(size.width / 2, size.height * 1.45);
+    canvas.scale(size.width / 44);
+    HumanoidPainter().paint(canvas, character.style,
+        facing: math.pi / 2,
+        walk: 0,
+        moving: false,
+        weaponAngle: 1.9);
+  }
+
+  @override
+  bool shouldRepaint(_Portrait old) => old.character != character;
+}
+
+/// Slanted gauge with a pale "damage taken" trail behind the fill.
+class _GaugeBar extends StatelessWidget {
+  const _GaugeBar(
+      {required this.value, required this.colors, required this.segments});
+  final double value;
+  final List<Color> colors;
+  final int segments;
+
+  @override
+  Widget build(BuildContext context) {
+    final v = value.clamp(0.0, 1.0);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: v),
+      duration: const Duration(milliseconds: 750),
+      curve: Curves.easeInQuart,
+      builder: (_, trail, _) => TweenAnimationBuilder<double>(
+        tween: Tween(end: v),
+        duration: const Duration(milliseconds: 140),
+        builder: (_, fill, _) => CustomPaint(
+          painter: _GaugePainter(fill, trail, colors, segments),
+        ),
+      ),
+    );
+  }
+}
+
+class _GaugePainter extends CustomPainter {
+  _GaugePainter(this.fill, this.trail, this.colors, this.segments);
+  final double fill;
+  final double trail;
+  final List<Color> colors;
+  final int segments;
+
+  Path _slant(double w, double h) {
+    final k = h * 0.55;
+    return Path()
+      ..moveTo(k, 0)
+      ..lineTo(w, 0)
+      ..lineTo(w - k, h)
+      ..lineTo(0, h)
+      ..close();
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final frame = _slant(w, h);
+    canvas.drawPath(frame, Paint()..color = const Color(0xE60E0A16));
+    canvas.save();
+    canvas.clipPath(frame);
+    if (trail > fill) {
+      canvas.drawRect(Rect.fromLTWH(0, 0, w * trail, h),
+          Paint()..color = const Color(0xCCFFE9C2));
+    }
+    final rect = Rect.fromLTWH(0, 0, w * fill, h);
+    canvas.drawRect(
+        rect,
+        Paint()
+          ..shader = LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: colors)
+              .createShader(Rect.fromLTWH(0, 0, w, h)));
+    canvas.drawRect(Rect.fromLTWH(0, h * 0.14, w * fill, h * 0.22),
+        Paint()..color = const Color(0x44FFFFFF));
+    final notch = Paint()
+      ..color = const Color(0x88000000)
+      ..strokeWidth = 1.5;
+    for (var i = 1; i < segments; i++) {
+      final x = w * i / segments;
+      canvas.drawLine(Offset(x + h * 0.3, 0), Offset(x - h * 0.3, h), notch);
+    }
+    canvas.restore();
+    canvas.drawPath(
+        frame,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.6
+          ..color = _ink);
+    canvas.drawPath(
+        frame,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.1
+          ..color = AppTheme.gold);
+  }
+
+  @override
+  bool shouldRepaint(_GaugePainter old) =>
+      old.fill != fill || old.trail != trail || old.colors != colors;
+}
+
+class _PauseButton extends StatelessWidget {
+  const _PauseButton({required this.onTap});
   final VoidCallback onTap;
 
   @override
@@ -205,73 +281,116 @@ class _RoundButton extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        width: 44,
-        height: 44,
+        width: 36,
+        height: 36,
         decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF3A2D57), Color(0xFF17112A)],
-          ),
-          border: Border.all(color: AppTheme.gold, width: 1.5),
-          boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 6)],
+          color: const Color(0xB3140F22),
+          borderRadius: BorderRadius.circular(11),
+          border: Border.all(color: AppTheme.gold, width: 1.3),
         ),
-        child: Icon(icon, color: AppTheme.gold),
+        child: const Icon(Icons.pause_rounded, color: AppTheme.gold, size: 22),
       ),
     );
   }
 }
 
-class _Stat extends StatelessWidget {
-  const _Stat(
-      {required this.icon,
-      required this.notifier,
-      this.prefix = '',
-      this.color = Colors.white});
+class _Counter extends StatelessWidget {
+  const _Counter(
+      {required this.icon, required this.color, required this.value});
   final IconData icon;
-  final ValueNotifier<int> notifier;
-  final String prefix;
   final Color color;
+  final ValueNotifier<int> value;
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: const Color(0xB30E0A16),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white24),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        child: ValueListenableBuilder<int>(
-          valueListenable: notifier,
-          builder: (_, v, _) => Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 18, color: color),
-              const SizedBox(width: 6),
-              Text('$prefix$v',
-                  style: const TextStyle(
-                      fontWeight: FontWeight.w900, letterSpacing: 0.5)),
-            ],
-          ),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 15, color: color),
+        const SizedBox(width: 4),
+        ValueListenableBuilder<int>(
+          valueListenable: value,
+          builder: (_, v, _) => Text('$v',
+              style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w900,
+                  shadows: [
+                    Shadow(color: _ink, blurRadius: 3),
+                    Shadow(color: _ink, blurRadius: 6),
+                  ])),
         ),
-      ),
+      ],
     );
   }
 }
 
-/// Current weapon with its live animated icon.
-class _WeaponChip extends StatefulWidget {
-  const _WeaponChip({required this.game});
+/// Stage label, one pip per wave, and the kill count.
+class _StageStrip extends StatelessWidget {
+  const _StageStrip({required this.game});
   final KnightGame game;
 
   @override
-  State<_WeaponChip> createState() => _WeaponChipState();
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text(game.stage.label,
+            style: const TextStyle(
+                color: AppTheme.gold,
+                fontSize: 13,
+                fontWeight: FontWeight.w900,
+                shadows: [Shadow(color: _ink, blurRadius: 4)])),
+        const SizedBox(width: 8),
+        ValueListenableBuilder<int>(
+          valueListenable: game.wave,
+          builder: (_, wave, _) => Row(
+            children: [
+              for (var i = 1; i <= game.stage.waves; i++)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: Transform.rotate(
+                    angle: math.pi / 4,
+                    child: Container(
+                      width: i == wave ? 10 : 7.5,
+                      height: i == wave ? 10 : 7.5,
+                      decoration: BoxDecoration(
+                        color: i < wave
+                            ? AppTheme.gold
+                            : i == wave
+                                ? Colors.white
+                                : const Color(0x88140F22),
+                        border: Border.all(
+                            color: game.stage.isBoss && i == game.stage.waves
+                                ? const Color(0xFFFF4D3A)
+                                : AppTheme.gold,
+                            width: 1.3),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 10),
+        _Counter(
+            icon: Icons.whatshot,
+            color: const Color(0xFFFF8A65),
+            value: game.kills),
+      ],
+    );
+  }
 }
 
-class _WeaponChipState extends State<_WeaponChip>
+/// The weapon in hand.
+class _Arsenal extends StatefulWidget {
+  const _Arsenal({required this.game});
+  final KnightGame game;
+
+  @override
+  State<_Arsenal> createState() => _ArsenalState();
+}
+
+class _ArsenalState extends State<_Arsenal>
     with SingleTickerProviderStateMixin {
   late final AnimationController _clock = AnimationController(
       vsync: this, duration: const Duration(seconds: 3600))
@@ -285,60 +404,86 @@ class _WeaponChipState extends State<_WeaponChip>
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<WeaponDef>(
-      valueListenable: widget.game.weapon,
-      builder: (_, w, _) {
-        final c = w.rarity.color;
-        return Container(
-          padding: const EdgeInsets.fromLTRB(4, 4, 14, 4),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(26),
-            gradient: LinearGradient(colors: [
-              c.withValues(alpha: 0.35),
-              const Color(0xB30E0A16),
-            ]),
-            border: Border.all(color: c, width: 1.5),
-            boxShadow: [
-              BoxShadow(color: c.withValues(alpha: 0.35), blurRadius: 10)
-            ],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: const BoxDecoration(
-                    shape: BoxShape.circle, color: Color(0xCC0E0A16)),
-                clipBehavior: Clip.antiAlias,
-                child: RepaintBoundary(
-                  child: CustomPaint(painter: _WeaponIcon(w, _clock)),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(w.name,
-                      style: TextStyle(
-                          color: c,
-                          fontWeight: FontWeight.w900,
-                          fontSize: 13)),
-                  Text(
-                      '${w.rarity.label.toUpperCase()}'
-                      '${w.element == WeaponElement.none ? '' : ' · ${w.element.label.toUpperCase()}'}',
-                      style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 10,
-                          letterSpacing: 1,
-                          fontWeight: FontWeight.w700)),
-                ],
-              ),
-            ],
-          ),
+    final game = widget.game;
+    return ListenableBuilder(
+      listenable: Listenable.merge([game.weapon, game.stars]),
+      builder: (_, _) {
+        final w = game.weapon.value;
+        return _Medal(
+          weapon: w,
+          stars: game.stars.value,
+          counter: game.isCounter(w.element),
+          clock: _clock,
         );
       },
+    );
+  }
+}
+
+class _Medal extends StatelessWidget {
+  const _Medal({
+    required this.weapon,
+    required this.stars,
+    required this.counter,
+    required this.clock,
+  });
+  final WeaponDef weapon;
+  final int stars;
+  final bool counter;
+  final Animation<double> clock;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = weapon.element == WeaponElement.iron
+        ? weapon.rarity.color
+        : weapon.element.color;
+    return SizedBox(
+      width: 66,
+      height: 66,
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.center,
+        children: [
+          Container(
+            width: 58,
+            height: 58,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(colors: [
+                c.withValues(alpha: 0.3),
+                const Color(0xEB140F22),
+              ]),
+              border: Border.all(color: c, width: 1.6),
+              boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 5)],
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: CustomPaint(painter: _WeaponIcon(weapon, clock)),
+          ),
+          Positioned(
+            bottom: -3,
+            child: Text(Stars.text(stars),
+                style: const TextStyle(
+                    color: AppTheme.gold,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w900,
+                    shadows: [
+                      Shadow(color: _ink, blurRadius: 2),
+                      Shadow(color: _ink, blurRadius: 4),
+                    ])),
+          ),
+          if (counter)
+            const Positioned(
+              right: 0,
+              top: 0,
+              child: CircleAvatar(
+                radius: 9,
+                backgroundColor: Color(0xFF1F8A45),
+                child: Icon(Icons.keyboard_double_arrow_up_rounded,
+                    size: 14, color: Colors.white),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -500,8 +645,8 @@ class _SkillButtonState extends State<_SkillButton>
                   builder: (_, child) => Transform.scale(
                     scale: ready ? 1.08 + 0.08 * _pulse.value : 1.0,
                     child: Container(
-                      width: 86,
-                      height: 86,
+                      width: 80,
+                      height: 80,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         gradient: RadialGradient(colors: [
@@ -531,8 +676,8 @@ class _SkillButtonState extends State<_SkillButton>
                     alignment: Alignment.center,
                     children: [
                       SizedBox(
-                        width: 74,
-                        height: 74,
+                        width: 68,
+                        height: 68,
                         child: CircularProgressIndicator(
                           value: rage.clamp(0, 1),
                           strokeWidth: 5,
@@ -542,7 +687,7 @@ class _SkillButtonState extends State<_SkillButton>
                         ),
                       ),
                       Icon(Icons.flash_on_rounded,
-                          size: 42, color: ready ? Colors.white : Colors.white38),
+                          size: 38, color: ready ? Colors.white : Colors.white38),
                     ],
                   ),
                 ),
@@ -566,7 +711,7 @@ class _SkillButtonState extends State<_SkillButton>
   }
 }
 
-/// Boss name and health, shown only while a boss is alive.
+/// Boss name and health across the top, shown only while a boss is alive.
 class _BossBar extends StatelessWidget {
   const _BossBar({required this.game});
   final KnightGame game;
@@ -578,38 +723,40 @@ class _BossBar extends StatelessWidget {
         valueListenable: game.bossHp,
         builder: (_, v, _) {
           if (v < 0) return const SizedBox.shrink();
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(game.bossName.toUpperCase(),
-                  style: const TextStyle(
-                      color: Color(0xFFFF6B5E),
-                      fontSize: 14,
-                      letterSpacing: 2,
-                      fontWeight: FontWeight.w900,
-                      shadows: [Shadow(color: Colors.black, blurRadius: 4)])),
-              const SizedBox(height: 4),
-              Container(
-                height: 16,
-                decoration: BoxDecoration(
-                  color: const Color(0xCC14080A),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFFFFB02E), width: 1.5),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: FractionallySizedBox(
-                  alignment: Alignment.centerLeft,
-                  widthFactor: v.clamp(0.0, 1.0),
-                  child: const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                          colors: [Color(0xFF8E0E1A), Color(0xFFFF4D3A)]),
-                    ),
+          final enraged = v < 0.5;
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 26),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                    '${game.bossName.toUpperCase()}'
+                    '${enraged ? '  ·  ENRAGED' : ''}',
+                    style: TextStyle(
+                        color: enraged
+                            ? const Color(0xFFFF6B4A)
+                            : const Color(0xFFFFE9C2),
+                        fontSize: 13,
+                        letterSpacing: 2.5,
+                        fontWeight: FontWeight.w900,
+                        shadows: const [
+                          Shadow(color: _ink, blurRadius: 3),
+                          Shadow(color: Color(0xFFB3121F), blurRadius: 12),
+                        ])),
+                const SizedBox(height: 3),
+                SizedBox(
+                  height: 13,
+                  width: double.infinity,
+                  child: _GaugeBar(
+                    value: v,
+                    colors: enraged
+                        ? const [Color(0xFFFF8A3A), Color(0xFFB3121F)]
+                        : const [Color(0xFFE5334B), Color(0xFF6E0B1C)],
+                    segments: 2,
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           );
         },
       ),

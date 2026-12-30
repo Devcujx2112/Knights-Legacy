@@ -30,7 +30,8 @@ class WeaponPainter {
     final tier = w.rarity.index;
     final headed = w.type == WeaponType.axe ||
         w.type == WeaponType.hammer ||
-        w.type == WeaponType.spear;
+        w.type == WeaponType.spear ||
+        w.type == WeaponType.scythe;
     final fxStart = headed ? len - 15 : 7.0;
     final fxEnd = headed ? len + 2 : len;
 
@@ -56,18 +57,26 @@ class WeaponPainter {
         _hammer(c, len, blade, accent, tier);
       case WeaponType.spear:
         _spear(c, len, blade, accent);
+      case WeaponType.scythe:
+        _scythe(c, len, blade, accent);
+      case WeaponType.bow:
+        _bow(c, blade, accent, tier);
+      case WeaponType.crossbow:
+        _crossbow(c, len, blade, accent);
     }
 
     final half = headed ? 9.0 : (w.type == WeaponType.greatsword ? 4.6 : 3.0);
+    if (w.lightning) {
+      _lightning(c, fxStart, fxEnd, half, t);
+      return;
+    }
     switch (w.element) {
-      case WeaponElement.none:
+      case WeaponElement.iron:
         if (tier >= 1) _shine(c, fxStart, fxEnd, half, t);
       case WeaponElement.fire:
         _fire(c, fxStart, fxEnd, half, t);
       case WeaponElement.ice:
         _ice(c, fxStart, fxEnd, half, t);
-      case WeaponElement.lightning:
-        _lightning(c, fxStart, fxEnd, half, t);
       case WeaponElement.holy:
         _holy(c, fxStart, fxEnd, half, t);
     }
@@ -238,6 +247,105 @@ class WeaponPainter {
     c.drawLine(Offset(len - 13, 0), Offset(len - 2, 0), _l);
     _p.color = accent;
     c.drawRect(Rect.fromLTWH(len - 17.5, -2.4, 3, 4.8), _p);
+  }
+
+  void _scythe(Canvas c, double len, Color blade, Color accent) {
+    _shaft(c, -10, len);
+    _path
+      ..reset()
+      ..moveTo(len - 4, -2)
+      ..quadraticBezierTo(len + 9, 10, len - 9, 27)
+      ..quadraticBezierTo(len - 1, 11, len - 12, 2)
+      ..close();
+    _p.color = blade;
+    c.drawPath(_path, _p);
+    _l
+      ..strokeWidth = 1.4
+      ..color = const Color(0xFF17111F);
+    c.drawPath(_path, _l);
+    _p.color = accent;
+    c.drawCircle(Offset(len - 6, 0), 3.4, _p);
+    c.drawCircle(const Offset(-10, 0), 2.6, _p);
+  }
+
+  void _bow(Canvas c, Color limb, Color accent, int tier) {
+    _path
+      ..reset()
+      ..moveTo(3, -19)
+      ..quadraticBezierTo(8, -15, 12, -9)
+      ..quadraticBezierTo(17, 0, 12, 9)
+      ..quadraticBezierTo(8, 15, 3, 19);
+    _l
+      ..strokeWidth = 5.6
+      ..color = const Color(0xFF17111F);
+    c.drawPath(_path, _l);
+    _l
+      ..strokeWidth = 3.2
+      ..color = limb;
+    c.drawPath(_path, _l);
+    _l
+      ..strokeWidth = 0.9
+      ..color = const Color(0xFFF2F2F2);
+    c.drawLine(const Offset(3, -19), const Offset(-2, 0), _l);
+    c.drawLine(const Offset(-2, 0), const Offset(3, 19), _l);
+    _p.color = accent;
+    c.drawRRect(
+        RRect.fromRectAndRadius(
+            const Rect.fromLTWH(12, -4.5, 5, 9), const Radius.circular(2)),
+        _p);
+    if (tier >= 3) {
+      c.drawCircle(const Offset(3, -19), 2.6, _p);
+      c.drawCircle(const Offset(3, 19), 2.6, _p);
+    }
+    // Nocked arrow.
+    _l
+      ..strokeWidth = 1.8
+      ..color = _wood;
+    c.drawLine(const Offset(-2, 0), const Offset(24, 0), _l);
+    _path
+      ..reset()
+      ..moveTo(23, -3.5)
+      ..lineTo(31, 0)
+      ..lineTo(23, 3.5)
+      ..close();
+    _p.color = limb;
+    c.drawPath(_path, _p);
+  }
+
+  void _crossbow(Canvas c, double len, Color metal, Color accent) {
+    _p.color = _wood;
+    c.drawRRect(
+        RRect.fromRectAndRadius(
+            Rect.fromLTRB(-8, -3.5, len - 6, 3.5), const Radius.circular(2)),
+        _p);
+    _path
+      ..reset()
+      ..moveTo(len - 16, -16)
+      ..quadraticBezierTo(len + 2, -8, len - 2, 0)
+      ..quadraticBezierTo(len + 2, 8, len - 16, 16);
+    _l
+      ..strokeWidth = 5.4
+      ..color = const Color(0xFF17111F);
+    c.drawPath(_path, _l);
+    _l
+      ..strokeWidth = 3
+      ..color = metal;
+    c.drawPath(_path, _l);
+    _l
+      ..strokeWidth = 0.9
+      ..color = const Color(0xFFF2F2F2);
+    c.drawLine(Offset(len - 16, -16), const Offset(6, 0), _l);
+    c.drawLine(const Offset(6, 0), Offset(len - 16, 16), _l);
+    _p.color = accent;
+    c.drawRect(Rect.fromLTWH(len - 9, -5, 5, 10), _p);
+    _path
+      ..reset()
+      ..moveTo(len - 2, -3)
+      ..lineTo(len + 6, 0)
+      ..lineTo(len - 2, 3)
+      ..close();
+    _p.color = metal;
+    c.drawPath(_path, _p);
   }
 
   // ---- elemental effects --------------------------------------------------

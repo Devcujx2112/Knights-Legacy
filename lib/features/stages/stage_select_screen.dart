@@ -151,11 +151,22 @@ class _ChapterCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
-            Text('Boss: ${chapter.boss.name}',
-                style: const TextStyle(
-                    color: Color(0xFFFF8A80),
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700)),
+            Row(
+              children: [
+                Expanded(
+                  child: Text('Boss: ${chapter.boss.name}',
+                      style: const TextStyle(
+                          color: Color(0xFFFF8A80),
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700)),
+                ),
+                Text('Weak to ${chapter.weakTo.label}',
+                    style: TextStyle(
+                        color: chapter.weakTo.color,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w900)),
+              ],
+            ),
           ],
         ),
       ),

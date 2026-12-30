@@ -8,6 +8,7 @@ import '../components/effects/bolt_effect.dart';
 import '../components/effects/hit_burst.dart';
 import '../components/effects/slash_effect.dart';
 import '../components/enemies/enemy.dart';
+import '../components/skills/player_arrow.dart';
 import '../knight_game.dart';
 
 /// Auto-targeting sword combat: finds the nearest enemy in range, turns the
@@ -41,6 +42,20 @@ class CombatSystem extends Component with HasGameReference<KnightGame> {
     p.swingToward(aim);
     final crit = _rng.nextDouble() < p.critChance;
     final dmg = p.damage * (crit ? p.critMultiplier : 1);
+    if (w.type.ranged) {
+      // The arrow applies damage and on-hit effects when it lands.
+      game.world.add(PlayerArrow(
+          at: p.position + Vector2(math.cos(aim) * 14, -28),
+          angle: math.atan2(
+              nearest.y - 24 - (p.y - 28), nearest.x - p.x),
+          damage: dmg,
+          crit: crit,
+          pierce: w.type.pierce,
+          color: w.fxColor,
+          heavy: w.type == WeaponType.crossbow,
+          rage: true));
+      return;
+    }
     final arcHalf = w.type.arcHalf;
     game.world.add(SlashEffect(
       at: p.position + Vector2(math.cos(aim) * 14, math.sin(aim) * 14 - 30),
@@ -73,15 +88,16 @@ class CombatSystem extends Component with HasGameReference<KnightGame> {
       switch (w.element) {
         case WeaponElement.fire:
           e.ignite(dmg * 0.35, 2.0);
+          game.spreadFire(e, dmg * 0.18, 2.0);
         case WeaponElement.ice:
           e.chill(1.8);
-        case WeaponElement.lightning || WeaponElement.holy || WeaponElement.none:
+        case WeaponElement.holy || WeaponElement.iron:
           break;
       }
     }
     game.skills.addRage(hits);
     if (hits > 0 && w.element == WeaponElement.holy) p.heal(2.0 * hits);
-    if (hits > 0 && w.element == WeaponElement.lightning) {
+    if (hits > 0 && w.lightning) {
       _chain(nearest, targets, dmg * 0.5);
     }
     if (crit || w.type == WeaponType.hammer) game.shake(crit ? 7 : 4);

@@ -52,7 +52,7 @@ class VictoryOverlay extends StatelessWidget {
               _Row(Icons.monetization_on, 'Gold Earned', '${game.gold.value}',
                   color: AppTheme.gold),
               _Row(Icons.whatshot, 'Kills', '${game.kills.value}'),
-              _Row(Icons.auto_awesome, 'Weapon', w.name,
+              _Row(Icons.auto_awesome, 'Weapon', '${w.name} ${'★' * game.stars.value}',
                   color: w.rarity.color),
               _Row(Icons.timer, 'Time', _fmt(game.elapsed)),
               const SizedBox(height: 20),
